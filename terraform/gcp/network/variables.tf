@@ -11,8 +11,8 @@ variable "project_id" {
 
 variable "region" {
   type        = string
-  default     = "europe-west3"
-  description = "Default GCP region (Frankfurt, closest to eu-central-1)"
+  default     = "europe-central2"
+  description = "Default GCP region (Warsaw)"
 }
 
 variable "subnet_cidr" {

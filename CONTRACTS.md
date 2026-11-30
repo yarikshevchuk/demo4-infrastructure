@@ -28,7 +28,7 @@ Folders other than `network` are proposals; owners confirm or rename.
 |                   | AWS                                           | GCP                                                     |
 | ----------------- | --------------------------------------------- | ------------------------------------------------------- |
 | Account / project | `513002790318`                              | `uats-005-infra`                                      |
-| Region            | `eu-central-1` (Frankfurt)                  | `europe-west3` (Frankfurt)                            |
+| Region            | `eu-central-1` (Frankfurt)                  | `europe-central2` (Warsaw)                            |
 | Zones             | `eu-central-1a`, `eu-central-1b`          | regional subnet; GKE node zones: TBD (Yuliana)          |
 | Access            | Per-person IAM role, assumed from own account | Per-person IAM roles on the project, granted by Yuliana |
 
