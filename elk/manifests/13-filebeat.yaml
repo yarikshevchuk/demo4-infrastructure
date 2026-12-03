@@ -1,0 +1,121 @@
+# Filebeat collects container logs from every node and ships them to Elasticsearch.
+# Pipeline: read files -> parse CRI format -> add Kubernetes metadata -> clean up -> send.
+
+# ---------- RBAC: allow Filebeat to read pod/namespace/node metadata ----------
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: filebeat
+  namespace: logging
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: filebeat
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces", "pods", "nodes"]
+    verbs: ["get", "watch", "list"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: filebeat
+subjects:
+  - kind: ServiceAccount
+    name: filebeat
+    namespace: logging
+roleRef:
+  kind: ClusterRole
+  name: filebeat
+  apiGroup: rbac.authorization.k8s.io
+---
+# ---------- Filebeat (DaemonSet on every node) ----------
+apiVersion: beat.k8s.elastic.co/v1beta1
+kind: Beat
+metadata:
+  name: filebeat
+  namespace: logging
+spec:
+  type: filebeat
+  version: 9.5.0
+  elasticsearchRef:
+    name: logs                                   # ECK provides URL, CA and credentials
+  config:
+    filebeat.inputs:
+      - type: filestream
+        id: k8s-container-logs
+        paths:
+          - /var/log/containers/*.log            # symlinks to pod log files on the node
+        parsers:
+          - container:                           # parse CRI format (time, stream, message)
+              stream: all                        # explicit value: ECK drops null ("~") values
+        prospector.scanner.symlinks: true
+        prospector.scanner.exclude_files:        # skip GKE's own logging agent (~50% of volume, no value here)
+          - '/fluentbit-gke-[^/]*_kube-system_'
+        prospector.scanner.fingerprint.enabled: false
+        file_identity.native: {}
+        processors:
+          - add_kubernetes_metadata:             # pod, namespace, node, labels
+              host: ${NODE_NAME}
+              matchers:
+                - logs_path:
+                    logs_path: "/var/log/containers/"
+    processors:
+      - decode_json_fields:                      # JSON app logs -> app.* fields
+          fields: ["message"]
+          target: "app"
+          max_depth: 1
+          add_error_key: false
+      - drop_fields:                             # ~40 GKE label fields per event, not needed
+          fields: ["kubernetes.node.labels", "kubernetes.namespace_labels"]
+          ignore_missing: true
+      - drop_event:                              # Filebeat's own logs
+          when:
+            equals:
+              kubernetes.container.name: filebeat
+    setup.template.settings:
+      index.number_of_shards: 1                  # small volume: one shard
+      index.number_of_replicas: 0                # single ES node: replicas cannot be allocated
+  daemonSet:
+    podTemplate:
+      spec:
+        serviceAccountName: filebeat
+        automountServiceAccountToken: true
+        terminationGracePeriodSeconds: 30
+        tolerations:
+          - operator: Exists                     # run on every node, including tainted ones
+        containers:
+          - name: filebeat
+            securityContext:
+              runAsUser: 0                       # needed to read node log files
+            resources:
+              requests:
+                memory: 100Mi
+                cpu: 100m
+              limits:
+                memory: 300Mi
+            env:
+              - name: NODE_NAME
+                valueFrom:
+                  fieldRef:
+                    fieldPath: spec.nodeName
+            volumeMounts:
+              - name: varlogcontainers
+                mountPath: /var/log/containers
+              - name: varlogpods
+                mountPath: /var/log/pods
+        volumes:
+          - name: varlogcontainers
+            hostPath:
+              path: /var/log/containers
+          - name: varlogpods
+            hostPath:
+              path: /var/log/pods
+# Filebeat registry (read positions) is persisted by ECK on the node via hostPath.

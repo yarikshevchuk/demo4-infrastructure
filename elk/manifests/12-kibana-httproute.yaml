@@ -1,0 +1,38 @@
+# Exposes Kibana at http://<gateway-ip>/kibana through the shared main-gateway.
+# NOT APPLIED YET: waiting for the team decision on HTTPS (passwords over plain HTTP).
+# Until then Kibana is reached with: kubectl port-forward svc/kibana-kb-http 5601 -n logging
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kibana
+  namespace: logging
+spec:
+  parentRefs:
+    - name: main-gateway
+      namespace: gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /kibana
+      backendRefs:
+        - name: kibana-kb-http                 # Service created by ECK
+          port: 5601
+---
+# GCP load balancer health check: Kibana root returns a redirect, /kibana/login returns 200.
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: kibana
+  namespace: logging
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        port: 5601
+        requestPath: /kibana/login
+  targetRef:
+    group: ""
+    kind: Service
+    name: kibana-kb-http
