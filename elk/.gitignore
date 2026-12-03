@@ -1,0 +1,7 @@
+# Never commit secrets
+*.env
+.env
+*credentials*
+*.pem
+*.key
+*-secret-values.yaml
