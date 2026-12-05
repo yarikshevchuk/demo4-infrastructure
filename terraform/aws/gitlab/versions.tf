@@ -14,9 +14,9 @@ provider "aws" {
 
   default_tags {
     tags = {
-        Project = "demo4-cinemabooking"
-        Owner = "Arsen"
-        ManagedBy = "Terraform"
+      Project   = "demo4-cinemabooking"
+      Owner     = "Arsen"
+      ManagedBy = "Terraform"
     }
   }
 }
