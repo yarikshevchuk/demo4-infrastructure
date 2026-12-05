@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alloydb-backup-sa
+  namespace: app
+  labels:
+    app.kubernetes.io/name: alloydb-backup
+    app.kubernetes.io/part-of: cinemabooking
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: alloydb-backup
+  namespace: app
+  labels:
+    app.kubernetes.io/name: alloydb-backup
+    app.kubernetes.io/part-of: cinemabooking
+spec:
+  schedule: "0 4 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alloydb-backup
+        app.kubernetes.io/part-of: cinemabooking
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: alloydb-backup
+            app.kubernetes.io/part-of: cinemabooking
+        spec:
+          serviceAccountName: alloydb-backup-sa
+          restartPolicy: OnFailure
+          volumes:
+            - name: backup-dir
+              emptyDir: {}
+          initContainers:
+            - name: pg-dump
+              image: postgres:18-alpine
+              env:
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: cinema-db
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: cinema-db
+                      key: password
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  FILE="/backup/cinemadb_$(date +%Y-%m-%d_%H-%M-%S).sql"
+                  pg_dump -h "10.30.4.2" -d cinemadb -f "$FILE"
+                  gzip "$FILE"
+                  ls -lh "${FILE}.gz"
+              volumeMounts:
+                - name: backup-dir
+                  mountPath: /backup
+          containers:
+            - name: gcs-upload
+              image: google/cloud-sdk:slim
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  TOKEN="$(gcloud auth print-access-token)"
+                  for FILE in /backup/*.sql.gz; do
+                    NAME="$(basename "$FILE")"
+                    curl -fsS -X POST \
+                      -H "Authorization: Bearer ${TOKEN}" \
+                      -H "Content-Type: application/gzip" \
+                      --data-binary "@${FILE}" \
+                      "https://storage.googleapis.com/upload/storage/v1/b/uats-005-infra-demo4-alloydb-backups/o?uploadType=media&name=backups%2F${NAME}"
+                  done
+              volumeMounts:
+                - name: backup-dir
+                  mountPath: /backup
