@@ -16,7 +16,8 @@ metadata:
     app.kubernetes.io/name: alloydb-backup
     app.kubernetes.io/part-of: cinemabooking
 spec:
-  schedule: "0 3 * * *"
+  schedule: "0 4 * * *"
+  concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
@@ -25,6 +26,8 @@ spec:
         app.kubernetes.io/name: alloydb-backup
         app.kubernetes.io/part-of: cinemabooking
     spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
       template:
         metadata:
           labels:
@@ -70,7 +73,15 @@ spec:
                 - -c
                 - |
                   set -e
-                  gcloud storage cp /backup/*.sql.gz gs://uats-005-infra-demo4-alloydb-backups/backups/
+                  TOKEN="$(gcloud auth print-access-token)"
+                  for FILE in /backup/*.sql.gz; do
+                    NAME="$(basename "$FILE")"
+                    curl -fsS -X POST \
+                      -H "Authorization: Bearer ${TOKEN}" \
+                      -H "Content-Type: application/gzip" \
+                      --data-binary "@${FILE}" \
+                      "https://storage.googleapis.com/upload/storage/v1/b/uats-005-infra-demo4-alloydb-backups/o?uploadType=media&name=backups%2F${NAME}"
+                  done
               volumeMounts:
                 - name: backup-dir
                   mountPath: /backup

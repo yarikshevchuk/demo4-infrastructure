@@ -26,3 +26,9 @@ variable "gke_namespace" {
   type    = string
   default = "app"
 }
+
+variable "gke_node_service_accounts" {
+  type        = list(string)
+  default     = ["gke-nodes@uats-005-infra.iam.gserviceaccount.com"]
+  description = "Service accounts of GKE nodes allowed to reach AlloyDB on port 5432"
+}

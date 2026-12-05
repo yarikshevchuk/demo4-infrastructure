@@ -19,8 +19,8 @@ resource "google_storage_bucket" "alloydb_backups" {
   }
 }
 
-resource "google_storage_bucket_iam_member" "backup_bucket_admin" {
+resource "google_storage_bucket_iam_member" "backup_bucket_creator" {
   bucket = google_storage_bucket.alloydb_backups.name
-  role   = "roles/storage.objectAdmin"
+  role   = "roles/storage.objectCreator"
   member = "principal://iam.googleapis.com/projects/${data.google_project.current.number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/${var.gke_namespace}/sa/alloydb-backup-sa"
 }

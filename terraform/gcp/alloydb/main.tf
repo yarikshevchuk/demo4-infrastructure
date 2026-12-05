@@ -24,6 +24,8 @@ resource "google_compute_firewall" "allow_gke_to_alloydb" {
   direction = "EGRESS"
   priority  = 1000
 
+  target_service_accounts = var.gke_node_service_accounts
+
   destination_ranges = [
     data.terraform_remote_state.network.outputs.psa_cidr
   ]
@@ -34,9 +36,19 @@ resource "google_compute_firewall" "allow_gke_to_alloydb" {
   }
 }
 
-resource "random_password" "db_password" {
-  length  = 24
-  special = false
+resource "google_compute_firewall" "deny_all_to_alloydb" {
+  name      = "${var.prefix}-deny-all-to-alloydb"
+  network   = data.terraform_remote_state.network.outputs.network_id
+  direction = "EGRESS"
+  priority  = 1100
+
+  destination_ranges = [
+    data.terraform_remote_state.network.outputs.psa_cidr
+  ]
+
+  deny {
+    protocol = "all"
+  }
 }
 
 resource "google_alloydb_cluster" "main" {
@@ -49,28 +61,15 @@ resource "google_alloydb_cluster" "main" {
     allocated_ip_range = data.terraform_remote_state.network.outputs.psa_range_name
   }
 
-  initial_user {
-    user     = var.db_user
-    password = random_password.db_password.result
-  }
-
   automated_backup_policy {
     location      = var.region
     backup_window = "3600s"
     enabled       = true
 
     weekly_schedule {
-      days_of_week = [
-        "MONDAY",
-        "TUESDAY",
-        "WEDNESDAY",
-        "THURSDAY",
-        "FRIDAY",
-        "SATURDAY",
-        "SUNDAY"
-      ]
+      days_of_week = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
       start_times {
-        hours   = 3
+        hours   = 2
         minutes = 0
       }
     }
@@ -80,13 +79,18 @@ resource "google_alloydb_cluster" "main" {
     }
   }
 
+  lifecycle {
+    ignore_changes = [initial_user]
+  }
+
   depends_on = [google_project_service.apis]
 }
 
 resource "google_alloydb_instance" "primary" {
-  cluster       = google_alloydb_cluster.main.name
-  instance_id   = "${var.prefix}-alloydb-primary"
-  instance_type = "PRIMARY"
+  cluster           = google_alloydb_cluster.main.name
+  instance_id       = "${var.prefix}-alloydb-primary"
+  instance_type     = "PRIMARY"
+  availability_type = "ZONAL"
 
   machine_config {
     cpu_count = 2
@@ -94,7 +98,7 @@ resource "google_alloydb_instance" "primary" {
 }
 
 locals {
-  secret_keys = toset([
+  all_secret_keys = toset([
     "alloydb-host",
     "alloydb-port",
     "alloydb-name",
@@ -102,17 +106,16 @@ locals {
     "alloydb-password"
   ])
 
-  db_secrets = {
-    "alloydb-host"     = google_alloydb_instance.primary.ip_address
-    "alloydb-port"     = "5432"
-    "alloydb-name"     = var.db_name
-    "alloydb-user"     = var.db_user
-    "alloydb-password" = random_password.db_password.result
+  non_sensitive_secrets = {
+    "alloydb-host" = google_alloydb_instance.primary.ip_address
+    "alloydb-port" = "5432"
+    "alloydb-name" = var.db_name
+    "alloydb-user" = var.db_user
   }
 }
 
 resource "google_secret_manager_secret" "db" {
-  for_each  = local.secret_keys
+  for_each  = local.all_secret_keys
   secret_id = "${var.prefix}-${each.key}"
 
   replication {
@@ -123,7 +126,7 @@ resource "google_secret_manager_secret" "db" {
 }
 
 resource "google_secret_manager_secret_version" "db" {
-  for_each    = local.secret_keys
+  for_each    = local.non_sensitive_secrets
   secret      = google_secret_manager_secret.db[each.key].id
-  secret_data = local.db_secrets[each.key]
+  secret_data = each.value
 }
