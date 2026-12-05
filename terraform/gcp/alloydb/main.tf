@@ -54,6 +54,32 @@ resource "google_alloydb_cluster" "main" {
     password = random_password.db_password.result
   }
 
+  automated_backup_policy {
+    location      = var.region
+    backup_window = "3600s"
+    enabled       = true
+
+    weekly_schedule {
+      days_of_week = [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY",
+        "SATURDAY",
+        "SUNDAY"
+      ]
+      start_times {
+        hours   = 3
+        minutes = 0
+      }
+    }
+
+    quantity_based_retention {
+      count = 7
+    }
+  }
+
   depends_on = [google_project_service.apis]
 }
 

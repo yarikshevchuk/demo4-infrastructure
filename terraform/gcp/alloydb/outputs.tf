@@ -21,3 +21,7 @@ output "db_user" {
 output "secret_ids" {
   value = { for k, v in google_secret_manager_secret.db : k => v.secret_id }
 }
+
+output "backup_bucket_name" {
+  value = google_storage_bucket.alloydb_backups.name
+}

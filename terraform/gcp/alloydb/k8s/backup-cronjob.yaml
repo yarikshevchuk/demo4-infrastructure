@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alloydb-backup-sa
+  namespace: app
+  labels:
+    app.kubernetes.io/name: alloydb-backup
+    app.kubernetes.io/part-of: cinemabooking
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: alloydb-backup
+  namespace: app
+  labels:
+    app.kubernetes.io/name: alloydb-backup
+    app.kubernetes.io/part-of: cinemabooking
+spec:
+  schedule: "0 3 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alloydb-backup
+        app.kubernetes.io/part-of: cinemabooking
+    spec:
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: alloydb-backup
+            app.kubernetes.io/part-of: cinemabooking
+        spec:
+          serviceAccountName: alloydb-backup-sa
+          restartPolicy: OnFailure
+          volumes:
+            - name: backup-dir
+              emptyDir: {}
+          initContainers:
+            - name: pg-dump
+              image: postgres:18-alpine
+              env:
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: cinema-db
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: cinema-db
+                      key: password
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  FILE="/backup/cinemadb_$(date +%Y-%m-%d_%H-%M-%S).sql"
+                  pg_dump -h "10.30.4.2" -d cinemadb -f "$FILE"
+                  gzip "$FILE"
+                  ls -lh "${FILE}.gz"
+              volumeMounts:
+                - name: backup-dir
+                  mountPath: /backup
+          containers:
+            - name: gcs-upload
+              image: google/cloud-sdk:slim
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  gcloud storage cp /backup/*.sql.gz gs://uats-005-infra-demo4-alloydb-backups/backups/
+              volumeMounts:
+                - name: backup-dir
+                  mountPath: /backup

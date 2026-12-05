@@ -21,3 +21,8 @@ variable "db_user" {
   type    = string
   default = "cinema"
 }
+
+variable "gke_namespace" {
+  type    = string
+  default = "app"
+}
