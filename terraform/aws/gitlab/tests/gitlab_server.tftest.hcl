@@ -222,6 +222,16 @@ run "outputs" {
   }
 }
 
+run "key_name_output" {
+  assert {
+    condition = (
+      output.gitlab_key_name == aws_key_pair.gitlab_server.key_name &&
+      output.gitlab_key_name == "demo4-gitlab-server"
+    )
+    error_message = "gitlab_key_name must be the server key pair name (demo4-gitlab-server)."
+  }
+}
+
 run "rejects_invalid_my_ip" {
   command = plan
 
