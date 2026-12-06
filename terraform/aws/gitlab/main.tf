@@ -22,7 +22,7 @@ resource "aws_instance" "gitlab_server" {
   subnet_id                   = data.terraform_remote_state.vpc.outputs.public_subnet_ids[0]
   vpc_security_group_ids      = [aws_security_group.gitlab_server.id]
   key_name                    = aws_key_pair.gitlab_server.key_name
-  associate_public_ip_address = false
+  associate_public_ip_address = true
 
   user_data = templatefile("${path.module}/templates/gitlab_user_data.sh.tftpl", {
     external_url = local.gitlab_url

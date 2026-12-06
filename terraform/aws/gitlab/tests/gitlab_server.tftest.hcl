@@ -46,8 +46,8 @@ run "instance" {
   }
 
   assert {
-    condition     = aws_instance.gitlab_server.associate_public_ip_address == false
-    error_message = "No auto public IP: the Elastic IP is the only public address."
+    condition     = aws_instance.gitlab_server.associate_public_ip_address == true
+    error_message = "Instance must get a public IP at launch (AWS reports true once the EIP is attached)."
   }
 
   assert {

@@ -27,7 +27,7 @@ if ! grep -q '^/swapfile ' /proc/swaps; then
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
-# No internet until Terraform attaches the Elastic IP.
+# The public IP may change while the Elastic IP is attached: wait for internet.
 online=false
 for attempt in $(seq 1 60); do
   if curl -sS -o /dev/null --max-time 10 https://packages.gitlab.com; then
