@@ -33,6 +33,11 @@ variable "runner_instance_types" {
   type        = list(string)
   default     = ["t3.medium", "t3a.medium", "t2.medium"]
   description = "Spot instance types for the runner ASG (mixed instances overrides)"
+
+  validation {
+    condition     = length(var.runner_instance_types) > 0
+    error_message = "runner_instance_types must list at least one instance type."
+  }
 }
 
 variable "runner_root_volume_size" {

@@ -293,3 +293,13 @@ run "asg" {
     error_message = "ASG must enable scale-in protection (fleeting-plugin-aws recommendation)."
   }
 }
+
+run "instance_types_not_empty" {
+  command = plan
+
+  variables {
+    runner_instance_types = []
+  }
+
+  expect_failures = [var.runner_instance_types]
+}

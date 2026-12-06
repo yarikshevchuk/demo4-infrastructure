@@ -1,0 +1,106 @@
+#!/bin/bash
+# cloud-init user_data for the runner Manager: runs once, on first boot.
+# Installs AWS CLI + gitlab-runner, reads the runner token from SSM, writes
+# config.toml (docker-autoscaler + fleeting AWS plugin) and starts the runner.
+# The token is fetched here at boot; Terraform never renders it.
+set -euo pipefail
+exec > >(tee -a /var/log/gitlab-manager-install.log) 2>&1
+echo "gitlab-manager-install: start $(date -Is)"
+
+# cloud-init may run without HOME: snap aws and `fleeting install`
+# (plugin dir ~/.config/fleeting) need it.
+export HOME=/root
+export DEBIAN_FRONTEND=noninteractive
+APT_OPTS=(-o DPkg::Lock::Timeout=600)
+REGION="${region}"
+TOKEN_PARAMETER="${token_parameter}"
+
+# First boot: apt locks, NAT warming up, IAM creds not yet on IMDS.
+# retry_n TRIES DELAY CMD...; retry = 5 tries, 15 s apart.
+retry_n() {
+  local tries="$1" delay="$2" attempt
+  shift 2
+  for ((attempt = 1; attempt <= tries; attempt++)); do
+    "$@" && return 0
+    echo "gitlab-manager-install: attempt $attempt/$tries failed: $*"
+    sleep "$delay"
+  done
+  return 1
+}
+retry() { retry_n 5 15 "$@"; }
+
+retry apt-get "$${APT_OPTS[@]}" update
+retry apt-get "$${APT_OPTS[@]}" install -y ca-certificates curl
+
+# AWS CLI is not on the Canonical Jammy AMI.
+retry snap wait system seed.loaded
+retry snap install aws-cli --classic
+export PATH="$PATH:/snap/bin"
+
+# gitlab-runner from the official packages.gitlab.com repo.
+# Download to a file first: `curl | bash` would hide a failed download.
+REPO_SCRIPT=/tmp/gitlab-runner-repo.sh
+retry curl -fsSL -o "$REPO_SCRIPT" \
+  https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh
+retry bash "$REPO_SCRIPT"
+rm -f "$REPO_SCRIPT"
+retry apt-get "$${APT_OPTS[@]}" install -y gitlab-runner
+
+# Kept in a function so retry never echoes the token.
+read_token() {
+  RUNNER_TOKEN="$(aws ssm get-parameter \
+    --region "$REGION" \
+    --name "$TOKEN_PARAMETER" \
+    --with-decryption \
+    --query Parameter.Value \
+    --output text)"
+}
+# Longer than network steps: IAM role/policy propagation can lag at boot.
+retry_n 10 15 read_token
+
+install -m 0700 -d /etc/gitlab-runner
+umask 077
+cat > /etc/gitlab-runner/config.toml <<CONFIG
+concurrent = 3
+
+[[runners]]
+  name = "${runner_description}"
+  url = "${gitlab_url}"
+  token = "$${RUNNER_TOKEN}"
+  executor = "docker-autoscaler"
+
+  [runners.docker]
+    image = "alpine:latest"
+
+  [runners.autoscaler]
+    plugin = "aws:1.4.0"
+    capacity_per_instance = 1
+    max_use_count = 10
+    max_instances = ${max_instances}
+    # Wait until runner user_data (Docker install) has finished.
+    instance_ready_command = "cloud-init status --wait"
+
+    [runners.autoscaler.plugin_config]
+      name = "${asg_name}"
+      region = "${region}"
+
+    # No static key: the plugin pushes a temporary key via EC2 Instance Connect.
+    [runners.autoscaler.connector_config]
+      protocol = "ssh"
+      username = "ubuntu"
+      use_external_addr = false
+
+    [[runners.autoscaler.policy]]
+      idle_count = 0
+      idle_time = "20m"
+CONFIG
+chmod 0600 /etc/gitlab-runner/config.toml
+unset RUNNER_TOKEN
+
+# Downloads the plugin pinned in config.toml (aws:1.4.0).
+retry gitlab-runner fleeting install
+
+systemctl enable gitlab-runner
+systemctl restart gitlab-runner
+
+echo "gitlab-manager-install: done $(date -Is)"
