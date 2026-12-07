@@ -1,0 +1,50 @@
+#!/bin/bash
+# cloud-init user_data: runs once, on first boot.
+set -euo pipefail
+exec > >(tee -a /var/log/gitlab-install.log) 2>&1
+echo "gitlab-install: start $(date -Is)"
+
+EXTERNAL_URL="${external_url}"
+export DEBIAN_FRONTEND=noninteractive
+APT_OPTS=(-o DPkg::Lock::Timeout=600)
+
+# On first boot apt-daily / unattended-upgrades may hold the apt locks.
+retry() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    "$@" && return 0
+    echo "gitlab-install: attempt $attempt failed: $*"
+    sleep 30
+  done
+  return 1
+}
+
+if ! grep -q '^/swapfile ' /proc/swaps; then
+  fallocate -l 4G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+# The public IP may change while the Elastic IP is attached: wait for internet.
+online=false
+for attempt in $(seq 1 60); do
+  if curl -sS -o /dev/null --max-time 10 https://packages.gitlab.com; then
+    online=true
+    break
+  fi
+  echo "gitlab-install: waiting for internet ($attempt/60)"
+  sleep 10
+done
+if [ "$online" != true ]; then
+  echo "gitlab-install: no internet after 10 minutes, giving up"
+  exit 1
+fi
+
+retry apt-get "$${APT_OPTS[@]}" update
+retry apt-get "$${APT_OPTS[@]}" install -y curl ca-certificates tzdata perl
+curl -fsSL https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh | bash
+retry env EXTERNAL_URL="$EXTERNAL_URL" apt-get "$${APT_OPTS[@]}" install -y gitlab-ce
+
+echo "gitlab-install: done $(date -Is)"

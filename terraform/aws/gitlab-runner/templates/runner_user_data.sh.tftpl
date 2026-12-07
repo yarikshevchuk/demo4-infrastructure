@@ -1,0 +1,38 @@
+#!/bin/bash
+# cloud-init user_data for Spot runner instances: runs once, on first boot.
+# Installs Docker CE from the official Docker apt repo.
+set -euo pipefail
+exec > >(tee -a /var/log/gitlab-runner-node-install.log) 2>&1
+echo "runner-node-install: start $(date -Is)"
+
+export DEBIAN_FRONTEND=noninteractive
+APT_OPTS=(-o DPkg::Lock::Timeout=600)
+
+# On first boot apt-daily / unattended-upgrades may hold the apt locks.
+retry() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    "$@" && return 0
+    echo "runner-node-install: attempt $attempt failed: $*"
+    sleep 15
+  done
+  return 1
+}
+
+retry apt-get "$${APT_OPTS[@]}" update
+retry apt-get "$${APT_OPTS[@]}" install -y ca-certificates curl
+
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  > /etc/apt/sources.list.d/docker.list
+
+retry apt-get "$${APT_OPTS[@]}" update
+retry apt-get "$${APT_OPTS[@]}" install -y docker-ce docker-ce-cli containerd.io
+
+systemctl enable --now docker
+# The fleeting connector logs in as ubuntu and talks to the Docker daemon.
+usermod -aG docker ubuntu
+
+echo "runner-node-install: done $(date -Is)"
