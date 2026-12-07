@@ -13,7 +13,7 @@ Single source of truth for values that more than one person depends on.
 | -------- | ------------------------------------------------------- | ---------------------------------------------------- |
 | Yuliana  | GKE + application, GCP project owner, integration       | `terraform/gcp/gke`                                |
 | Yaroslav | Cross-cloud network (VPCs, VPN, firewall)               | `terraform/aws/network`, `terraform/gcp/network` |
-| Arsen    | GitLab server, GitLab Manager, Spot runner ASG          | `terraform/aws/gitlab`                             |
+| Arsen    | GitLab server, GitLab Manager, Spot runner ASG          | `terraform/aws/gitlab`, `terraform/aws/gitlab-runner` |
 | Angelina | CI/CD: ECR, `.gitlab-ci.yml`, GitLab → GCP auth      | `terraform/aws/ecr`                                |
 | Arseniy  | AlloyDB, backups, DB secrets                            | `terraform/gcp/alloydb`                            |
 | Diana    | Monitoring: Prometheus, Grafana, alerts, external check | `terraform/gcp/monitoring`                         |
@@ -133,7 +133,8 @@ data "terraform_remote_state" "network" {
 | Item                     | Value                                                    | Owner    |
 | ------------------------ | -------------------------------------------------------- | -------- |
 | GitLab URL               | `http://3.64.115.190` (Elastic IP)                       | Arsen    |
-| Runner security group(s) | owned by Arsen; default egress (covers GKE API over VPN) | Arsen    |
+| Runner security group(s) | `sg-04ad6a64d9c00996b` (`aws/gitlab-runner` output `runner_sg_id`); egress all (covers GKE API over VPN) | Arsen    |
+| Runner IAM role (ECR)    | `arn:aws:iam::513002790318:role/demo4-gitlab-runner-role` (output `runner_role_arn`); ECR push/pull on `demo4-*` until repo names are set | Arsen    |
 | ECR registry URL         | `513002790318.dkr.ecr.eu-central-1.amazonaws.com`      | Angelina |
 | ECR repository name(s)   | TBD                                                      | Angelina |
 | GitLab → GCP auth       | Workload Identity Federation, TBD details                | Angelina |

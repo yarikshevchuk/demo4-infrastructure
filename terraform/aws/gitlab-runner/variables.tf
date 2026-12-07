@@ -18,7 +18,7 @@ variable "gitlab_token" {
 
 variable "ecr_repository_arns" {
   type = list(string)
-  # D1 placeholder until the ECR repository names are in CONTRACTS.md.
+  # Placeholder until the ECR repository names are in CONTRACTS.md.
   default     = ["arn:aws:ecr:eu-central-1:513002790318:repository/demo4-*"]
   description = "ECR repositories the runner jobs may push to / pull from"
 }
