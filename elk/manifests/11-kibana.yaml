@@ -1,0 +1,40 @@
+# Kibana UI for searching logs and building dashboards.
+# Served under /kibana so it can share the main-gateway address with the application:
+# https://136-68-49-91.sslip.io/kibana
+apiVersion: kibana.k8s.elastic.co/v1
+kind: Kibana
+metadata:
+  name: kibana
+  namespace: logging
+spec:
+  version: 9.5.0
+  count: 1
+  elasticsearchRef:
+    name: logs                                 # ECK wires URL, CA and service credentials
+  config:
+    server.basePath: /kibana
+    server.rewriteBasePath: true
+    server.publicBaseUrl: https://136-68-49-91.sslip.io/kibana
+  http:
+    tls:
+      selfSignedCertificate:
+        disabled: true                         # plain HTTP inside the cluster; TLS belongs on the Gateway
+  podTemplate:
+    spec:
+      containers:
+        - name: kibana
+          readinessProbe:                      # default probe path does not include the basePath
+            httpGet:
+              path: /kibana/login
+              port: 5601
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: 1Gi
+              cpu: 300m
+            limits:
+              memory: 1Gi

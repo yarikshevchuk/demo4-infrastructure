@@ -1,0 +1,48 @@
+# Elasticsearch cluster for logs, managed by the ECK operator.
+# ECK creates the StatefulSet, Services (logs-es-http:9200), PVC, TLS certs
+# and the "elastic" superuser password (Secret logs-es-elastic-user).
+apiVersion: elasticsearch.k8s.elastic.co/v1
+kind: Elasticsearch
+metadata:
+  name: logs
+  namespace: logging
+spec:
+  version: 9.5.0
+
+  # Users and roles defined as code (file realm). Passwords live only in Secrets.
+  auth:
+    roles:
+      - secretName: grafana-logs-reader-role   # manifests/05-grafana-reader-role.yaml
+    fileRealm:
+      - secretName: grafana-es-user            # created with kubectl, see docs/grafana.md
+
+  # AWS credentials for S3 snapshots (Secret created with kubectl, see docs/snapshots-s3.md).
+  secureSettings:
+    - secretName: es-s3-credentials
+
+  nodeSets:
+    - name: default
+      count: 1                                 # single node: small log volume, backups go to S3
+      config:
+        node.store.allow_mmap: false           # no need to raise vm.max_map_count on GKE nodes
+        xpack.ml.enabled: false                # machine learning not used, saves memory
+        s3.client.default.region: eu-central-1 # S3 bucket region (ES runs in GCP, cannot detect it)
+      podTemplate:
+        spec:
+          containers:
+            - name: elasticsearch
+              resources:
+                requests:
+                  memory: 2Gi
+                  cpu: 500m
+                limits:
+                  memory: 2Gi                  # JVM heap is set automatically to ~50%
+      volumeClaimTemplates:
+        - metadata:
+            name: elasticsearch-data           # name required by ECK
+          spec:
+            accessModes: ["ReadWriteOnce"]
+            storageClassName: standard-rwo     # GKE balanced persistent disk (cluster default)
+            resources:
+              requests:
+                storage: 20Gi

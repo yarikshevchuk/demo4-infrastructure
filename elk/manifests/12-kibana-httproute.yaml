@@ -1,0 +1,38 @@
+# Exposes Kibana at https://136-68-49-91.sslip.io/kibana through the HTTPS listener
+# of the shared main-gateway (TLS terminates on the Gateway).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kibana
+  namespace: logging
+spec:
+  parentRefs:
+    - name: main-gateway
+      namespace: gateway
+      sectionName: https             # attach only to the HTTPS listener of the Gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /kibana
+      backendRefs:
+        - name: kibana-kb-http                 # Service created by ECK
+          port: 5601
+---
+# GCP load balancer health check: Kibana root returns a redirect, /kibana/login returns 200.
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: kibana
+  namespace: logging
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        port: 5601
+        requestPath: /kibana/login
+  targetRef:
+    group: ""
+    kind: Service
+    name: kibana-kb-http
