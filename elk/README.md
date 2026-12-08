@@ -37,7 +37,7 @@ Pod stdout/stderr ─▶ /var/log/containers on the node
 | `manifests/05-grafana-reader-role.yaml` | Read-only ES role for Grafana (applied first: ES references it) |
 | `manifests/10-elasticsearch.yaml` | Elasticsearch cluster |
 | `manifests/11-kibana.yaml` | Kibana |
-| `manifests/12-kibana-httproute.yaml` | Public route via `main-gateway` (**not applied yet**, waiting for HTTPS) |
+| `manifests/12-kibana-httproute.yaml` | Public HTTPS route via `main-gateway` |
 | `manifests/13-filebeat.yaml` | Filebeat + RBAC |
 | `scripts/grafana-datasource-secret.ps1` | Creates the Grafana datasource Secret |
 | `docs/ilm.md` | Retention policy (Kibana Dev Tools requests) |
@@ -70,14 +70,19 @@ kubectl get elasticsearch,kibana -n logging          # wait for HEALTH green
 # 5. Filebeat
 kubectl apply -f manifests/13-filebeat.yaml
 
-# 6. Grafana datasource
+# 6. Public HTTPS access to Kibana
+kubectl apply -f manifests/12-kibana-httproute.yaml
+
+# 7. Grafana datasource
 powershell -ExecutionPolicy Bypass -File .\scripts\grafana-datasource-secret.ps1
 ```
 
 ## Access
 
+Kibana: **https://136-68-49-91.sslip.io/kibana** (user `elastic`)
+
 ```powershell
-# Kibana: http://localhost:5601/kibana  (user: elastic)
+# Local access without the Gateway: http://localhost:5601/kibana
 kubectl port-forward svc/kibana-kb-http 5601 -n logging
 
 # Password of the elastic user
@@ -92,7 +97,7 @@ kubectl get secret logs-es-elastic-user -n logging -o go-template="{{.data.elast
 | ILM retention | ✅ Applied |
 | Kibana dashboard "Cluster logs overview" | ✅ Created |
 | Grafana datasource | ✅ Created |
-| Kibana public route | ⏳ Waiting for HTTPS on the Gateway |
+| Kibana public HTTPS route | ✅ https://136-68-49-91.sslip.io/kibana |
 | S3 snapshots | ⏳ Waiting for the AWS bucket and IAM user |
 | Application dashboards | ⏳ Waiting for the CinemaBooking deployment (JSON logs) |
 

@@ -1,5 +1,6 @@
 # Kibana UI for searching logs and building dashboards.
-# Served under /kibana so it can share the main-gateway IP with the application.
+# Served under /kibana so it can share the main-gateway address with the application:
+# https://136-68-49-91.sslip.io/kibana
 apiVersion: kibana.k8s.elastic.co/v1
 kind: Kibana
 metadata:
@@ -13,7 +14,7 @@ spec:
   config:
     server.basePath: /kibana
     server.rewriteBasePath: true
-    server.publicBaseUrl: http://8.232.123.201/kibana
+    server.publicBaseUrl: https://136-68-49-91.sslip.io/kibana
   http:
     tls:
       selfSignedCertificate:

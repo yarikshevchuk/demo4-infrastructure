@@ -41,7 +41,7 @@
 | 20 | Users and roles as code via ECK file realm | Declarative: the user is recreated automatically with the cluster |
 | 21 | Grafana datasource as a labeled Secret picked up by the Grafana sidecar | No passwords passed between people; datasource appears automatically when Grafana starts |
 | 22 | Grafana verifies the ES certificate with the ECK CA (no "skip TLS verify") | Traffic is encrypted and the server is authenticated |
-| 23 | Kibana via the shared `main-gateway` on `/kibana`, route prepared but not applied | One entry point for the project; waiting for HTTPS so passwords are not sent in plain text. Until then: `port-forward` |
+| 23 | Kibana via the shared `main-gateway` on `/kibana`, HTTPS listener only (`sectionName: https`) | One entry point for the project; the route was applied only after HTTPS was enabled on the Gateway, so passwords are never sent in plain text |
 
 ## Observations
 

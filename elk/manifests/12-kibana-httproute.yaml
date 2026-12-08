@@ -1,6 +1,5 @@
-# Exposes Kibana at http://<gateway-ip>/kibana through the shared main-gateway.
-# NOT APPLIED YET: waiting for the team decision on HTTPS (passwords over plain HTTP).
-# Until then Kibana is reached with: kubectl port-forward svc/kibana-kb-http 5601 -n logging
+# Exposes Kibana at https://136-68-49-91.sslip.io/kibana through the HTTPS listener
+# of the shared main-gateway (TLS terminates on the Gateway).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -10,6 +9,7 @@ spec:
   parentRefs:
     - name: main-gateway
       namespace: gateway
+      sectionName: https             # attach only to the HTTPS listener of the Gateway
   rules:
     - matches:
         - path:

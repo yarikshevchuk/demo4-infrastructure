@@ -16,9 +16,9 @@ spec:
     fileRealm:
       - secretName: grafana-es-user            # created with kubectl, see docs/grafana.md
 
-  # AWS credentials for S3 snapshots. Uncomment after creating the Secret (docs/snapshots-s3.md).
-  # secureSettings:
-  #   - secretName: es-s3-credentials
+  # AWS credentials for S3 snapshots (Secret created with kubectl, see docs/snapshots-s3.md).
+  secureSettings:
+    - secretName: es-s3-credentials
 
   nodeSets:
     - name: default

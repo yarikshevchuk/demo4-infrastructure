@@ -1,6 +1,6 @@
 # Backups: Elasticsearch snapshots to AWS S3 (KAN-39)
 
-**Status:** pending — waiting for the S3 bucket and IAM user.
+**Status:** IAM user `uats-005-ilaria-snapshots-user` with policy `elk-snapshots_bucket` created by the AWS owner.
 
 Flow: AWS keys → Kubernetes Secret → ES keystore (ECK `secureSettings`) → S3 snapshot repository
 → nightly SLM policy → restore test.
@@ -38,10 +38,14 @@ Flow: AWS keys → Kubernetes Secret → ES keystore (ECK `secureSettings`) → 
 
 ## 2. Credentials
 
+Enter the keys with `Read-Host` so they never appear in the PowerShell history or in any file:
 ```powershell
+$ak = Read-Host "AWS access key"
+$sk = Read-Host "AWS secret key"
 kubectl create secret generic es-s3-credentials -n logging `
-  --from-literal=s3.client.default.access_key="<ACCESS_KEY>" `
-  --from-literal=s3.client.default.secret_key="<SECRET_KEY>"
+  --from-literal=s3.client.default.access_key=$ak `
+  --from-literal=s3.client.default.secret_key=$sk
+Remove-Variable ak, sk
 ```
 Then uncomment `secureSettings` in `manifests/10-elasticsearch.yaml` and apply it.
 
