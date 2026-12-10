@@ -103,14 +103,16 @@ locals {
     "alloydb-port",
     "alloydb-name",
     "alloydb-user",
-    "alloydb-password"
+    "alloydb-password",
+    "alloydb-jdbc-url"
   ])
 
   non_sensitive_secrets = {
-    "alloydb-host" = google_alloydb_instance.primary.ip_address
-    "alloydb-port" = "5432"
-    "alloydb-name" = var.db_name
-    "alloydb-user" = var.db_user
+    "alloydb-host"     = google_alloydb_instance.primary.ip_address
+    "alloydb-port"     = "5432"
+    "alloydb-name"     = var.db_name
+    "alloydb-user"     = var.db_user
+    "alloydb-jdbc-url" = "jdbc:postgresql://${google_alloydb_instance.primary.ip_address}:5432/${var.db_name}"
   }
 }
 
