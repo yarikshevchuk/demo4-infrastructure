@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (git-ignored) and adjust if needed.
+# All variables have defaults except gitlab_token.
+#
+# gitlab_token is a secret: do NOT put it here. Export it instead:
+#   export TF_VAR_gitlab_token=glpat-...   (admin PAT, scope create_runner)
+
+# ecr_repository_arns = [
+#   "arn:aws:ecr:eu-central-1:513002790318:repository/demo4-api",
+# ]
+# manager_instance_type = "t3.micro"
