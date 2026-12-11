@@ -1,5 +1,7 @@
 locals {
-  gitlab_url = "http://${aws_eip.gitlab_server.public_ip}"
+  # sslip.io resolves 3-64-115-190.sslip.io to 3.64.115.190, so Let's Encrypt can issue a certificate
+  gitlab_domain = "${replace(aws_eip.gitlab_server.public_ip, ".", "-")}.sslip.io"
+  gitlab_url    = var.enable_https ? "https://${local.gitlab_domain}" : "http://${aws_eip.gitlab_server.public_ip}"
 }
 
 resource "aws_key_pair" "gitlab_server" {
