@@ -1,0 +1,7 @@
+project_id                = "uats-005-infra"
+region                    = "europe-central2"
+prefix                    = "demo4"
+db_name                   = "cinemadb"
+db_user                   = "cinema"
+gke_namespace             = "app"
+gke_node_service_accounts = ["gke-nodes@uats-005-infra.iam.gserviceaccount.com"]
