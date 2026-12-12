@@ -45,17 +45,16 @@ Folders other than `network` are proposals; owners confirm or rename.
 
 ## 4. Network ranges
 
-| Range                                 | CIDR                                                             | Owner              |
-| ------------------------------------- | ---------------------------------------------------------------- | ------------------ |
+| Range                                 | CIDR                                                           | Owner              |
+| ------------------------------------- | -------------------------------------------------------------- | ------------------ |
 | AWS VPC                               | `10.10.0.0/16`                                                 | Yaroslav           |
-| AWS private subnets (runners)         | `10.10.0.0/24` (1a), `10.10.1.0/24` (1b)                     | Yaroslav           |
-| AWS public subnets (NAT, GitLab)      | `10.10.100.0/24` (1a), `10.10.101.0/24` (1b)                 | Yaroslav           |
+| AWS private subnets (runners)         | `10.10.0.0/24` (1a), `10.10.1.0/24` (1b)                       | Yaroslav           |
+| AWS public subnets (NAT, GitLab)      | `10.10.100.0/24` (1a), `10.10.101.0/24` (1b)                   | Yaroslav           |
 | GCP GKE subnet (nodes)                | `10.20.0.0/20`                                                 | Yaroslav           |
 | GKE pods (secondary)                  | `10.24.0.0/14`                                                 | Yaroslav           |
 | GKE services (secondary)              | `10.28.0.0/20`                                                 | Yaroslav           |
-| GKE control plane                     | `172.16.0.0/28` (only if peering-based cluster, see section 8) | Yuliana / Yaroslav |
 | AlloyDB Private Service Access        | `10.30.0.0/20`                                                 | Yaroslav           |
-| VPN tunnel inside ranges              | 4 × `169.254.x.x/30`, TBD (Yaroslav)                          | Yaroslav           |
+| VPN tunnel inside ranges              | 4 × `169.254.x.x/30`                                           | Yaroslav           |
 
 **Runner source range** (for GCP firewall and GKE authorized networks): `10.10.0.0/24`, `10.10.1.0/24`.
 
