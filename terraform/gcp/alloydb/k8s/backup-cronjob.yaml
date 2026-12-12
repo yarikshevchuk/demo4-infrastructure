@@ -59,7 +59,7 @@ spec:
                 - |
                   set -e
                   FILE="/backup/cinemadb_$(date +%Y-%m-%d_%H-%M-%S).sql"
-                  pg_dump -h "10.30.4.2" -d cinemadb -f "$FILE"
+                  pg_dump -h "10.30.4.8" -d cinemadb -f "$FILE"
                   gzip "$FILE"
                   ls -lh "${FILE}.gz"
               volumeMounts:

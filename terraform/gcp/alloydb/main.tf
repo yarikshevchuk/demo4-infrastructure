@@ -52,7 +52,7 @@ resource "google_compute_firewall" "deny_all_to_alloydb" {
 }
 
 resource "google_alloydb_cluster" "main" {
-  cluster_id          = "${var.prefix}-alloydb-cluster"
+  cluster_id          = "${var.prefix}-alloydb-cluster-restored"
   location            = var.region
   deletion_protection = false
 
