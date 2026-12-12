@@ -1,0 +1,130 @@
+# Keeps the "ecr-pull" image pull secret in namespace "app" fresh.
+# ECR tokens live 12h -> CronJob renews every 6h.
+# Owner: Yuliana.
+#
+# Before applying:
+#   1. AWS account 513002790318, region eu-central-1 (set in the ConfigMap below)
+#   2. Create the AWS key secret (IAM user with AmazonEC2ContainerRegistryReadOnly only):
+#      kubectl create secret generic aws-ecr-reader -n app \
+#        --from-literal=AWS_ACCESS_KEY_ID=... --from-literal=AWS_SECRET_ACCESS_KEY=...
+#   3. kubectl apply -f helm/platform/ecr-refresher/ecr-refresher.yaml
+#   4. Run once right away (don't wait 6h):
+#      kubectl create job ecr-refresher-now --from=cronjob/ecr-refresher -n app
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ecr-refresher
+  namespace: app
+---
+# Minimal rights: only the ecr-pull secret in this namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ecr-refresher
+  namespace: app
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["ecr-pull"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]          # create can't be limited by name in RBAC
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ecr-refresher
+  namespace: app
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ecr-refresher
+subjects:
+  - kind: ServiceAccount
+    name: ecr-refresher
+    namespace: app
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ecr-refresher
+  namespace: app
+data:
+  AWS_ACCOUNT_ID: "513002790318"
+  AWS_REGION: "eu-central-1"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ecr-refresher
+  namespace: app
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          serviceAccountName: ecr-refresher
+          restartPolicy: Never   # keep failed pods so their logs can be read
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+          volumes:
+            - name: work
+              emptyDir: {}
+          # Step 1: AWS CLI gets a fresh ECR token and writes the Secret manifest
+          initContainers:
+            - name: get-token
+              image: amazon/aws-cli:latest
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  REG="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+                  TOKEN=$(aws ecr get-login-password --region "${AWS_REGION}")
+                  AUTH=$(printf 'AWS:%s' "$TOKEN" | base64 -w0)
+                  CFG=$(printf '{"auths":{"%s":{"username":"AWS","password":"%s","auth":"%s"}}}' "$REG" "$TOKEN" "$AUTH" | base64 -w0)
+                  cat > /work/secret.yaml <<YAML
+                  apiVersion: v1
+                  kind: Secret
+                  metadata:
+                    name: ecr-pull
+                    namespace: app
+                  type: kubernetes.io/dockerconfigjson
+                  data:
+                    .dockerconfigjson: ${CFG}
+                  YAML
+                  echo "token for ${REG} written"
+              env:
+                - name: HOME
+                  value: /work
+              envFrom:
+                - configMapRef:
+                    name: ecr-refresher
+                - secretRef:
+                    name: aws-ecr-reader
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 256Mi }
+          # Step 2: official kubectl image (no shell) applies the Secret
+          containers:
+            - name: apply
+              image: registry.k8s.io/kubectl:v1.37.1
+              args: ["apply", "-f", "/work/secret.yaml"]
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 128Mi }

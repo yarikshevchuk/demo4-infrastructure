@@ -1,0 +1,4 @@
+# copy to terraform.tfvars and fill in
+gitlab_url          = "https://3-64-115-190.sslip.io"   # after Arsen enables HTTPS; no trailing slash
+gitlab_project_path = "TODO_GROUP/TODO_PROJECT"          # e.g. uats-005/cinema-booking
+protected_refs_only = true                               # only protected branches (main) can deploy
