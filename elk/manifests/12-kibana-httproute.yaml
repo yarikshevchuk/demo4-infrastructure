@@ -6,6 +6,8 @@ metadata:
   name: kibana
   namespace: logging
 spec:
+  hostnames:
+    - "136-68-49-91.sslip.io"
   parentRefs:
     - name: main-gateway
       namespace: gateway
