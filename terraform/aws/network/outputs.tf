@@ -14,6 +14,10 @@ output "private_subnet_ids" {
   value = aws_subnet.private[*].id
 }
 
+output "private_subnets" {
+  value  = aws_subnet.private[*].cidr_block
+}
+
 output "nat_public_ips" {
   value = aws_eip.nat[*].public_ip
 }
