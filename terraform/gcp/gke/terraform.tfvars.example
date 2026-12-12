@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars (it is gitignored). Values from terraform/gcp/network outputs (Yaroslav).
+network_name        = "demo4-vpc"
+subnet_name         = "demo4-gke-subnet"
+pods_range_name     = "demo4-pods"
+services_range_name = "demo4-services"
+
+# Public IP endpoint of the control plane is OFF.
+# People connect via DNS endpoint: gcloud container clusters get-credentials ... --dns-endpoint
+# AWS runner subnets reach the private endpoint over VPN.
+enable_private_endpoint = true
+master_authorized_networks = [
+  { cidr = "10.10.0.0/24", name = "aws-subnet-1" },
+  { cidr = "10.10.1.0/24", name = "aws-subnet-2" },
+]

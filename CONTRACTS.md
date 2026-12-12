@@ -9,15 +9,15 @@ Single source of truth for values that more than one person depends on.
 
 ## 1. Team and ownership
 
-| Person | Area | Terraform folder(s) |
-|---|---|---|
-| Yuliana | GKE + application, GCP project owner, integration | `terraform/gcp/gke` |
-| Yaroslav | Cross-cloud network (VPCs, VPN, firewall) | `terraform/aws/network`, `terraform/gcp/network` |
-| Arsen | GitLab server, GitLab Manager, Spot runner ASG | `terraform/aws/gitlab` |
-| Angelina | CI/CD: ECR, `.gitlab-ci.yml`, GitLab → GCP auth | `terraform/aws/ecr` |
-| Arseniy | AlloyDB, backups, DB secrets | `terraform/gcp/alloydb` |
-| Diana | Monitoring: Prometheus, Grafana, alerts, external check | `terraform/gcp/monitoring` |
-| Ilariia | Logging: ELK (ECK), log shippers, snapshots to S3 | `terraform/gcp/logging` |
+| Person   | Area                                                    | Terraform folder(s)                                  |
+| -------- | ------------------------------------------------------- | ---------------------------------------------------- |
+| Yuliana  | GKE + application, GCP project owner, integration       | `terraform/gcp/gke`                                |
+| Yaroslav | Cross-cloud network (VPCs, VPN, firewall)               | `terraform/aws/network`, `terraform/gcp/network` |
+| Arsen    | GitLab server, GitLab Manager, Spot runner ASG          | `terraform/aws/gitlab`, `terraform/aws/gitlab-runner` |
+| Angelina | CI/CD: ECR, `.gitlab-ci.yml`, GitLab → GCP auth      | `terraform/aws/ecr`                                |
+| Arseniy  | AlloyDB, backups, DB secrets                            | `terraform/gcp/alloydb`                            |
+| Diana    | Monitoring: Prometheus, Grafana, alerts, external check | `terraform/gcp/monitoring`                         |
+| Ilariia  | Logging: ELK (ECK), log shippers, snapshots to S3       | `terraform/gcp/logging`                            |
 
 Folders other than `network` are proposals; owners confirm or rename.
 
@@ -45,17 +45,16 @@ Folders other than `network` are proposals; owners confirm or rename.
 
 ## 4. Network ranges
 
-| Range | CIDR | Owner |
-|---|---|---|
-| AWS VPC | `10.10.0.0/16` | Yaroslav |
-| AWS private subnets (runners, GitLab) | `10.10.0.0/24` (1a), `10.10.1.0/24` (1b) | Yaroslav |
-| AWS public subnets (NAT) | `10.10.100.0/24` (1a), `10.10.101.0/24` (1b) | Yaroslav |
-| GCP GKE subnet (nodes) | `10.20.0.0/20` | Yaroslav |
-| GKE pods (secondary) | `10.24.0.0/14` | Yaroslav |
-| GKE services (secondary) | `10.28.0.0/20` | Yaroslav |
-| GKE control plane | `172.16.0.0/28` (only if peering-based cluster, see section 8) | Yuliana / Yaroslav |
-| AlloyDB Private Service Access | `10.30.0.0/20` | Yaroslav |
-| VPN tunnel inside ranges | 4 × `169.254.x.x/30`, TBD (Yaroslav) | Yaroslav |
+| Range                                 | CIDR                                                           | Owner              |
+| ------------------------------------- | -------------------------------------------------------------- | ------------------ |
+| AWS VPC                               | `10.10.0.0/16`                                                 | Yaroslav           |
+| AWS private subnets (runners)         | `10.10.0.0/24` (1a), `10.10.1.0/24` (1b)                       | Yaroslav           |
+| AWS public subnets (NAT, GitLab)      | `10.10.100.0/24` (1a), `10.10.101.0/24` (1b)                   | Yaroslav           |
+| GCP GKE subnet (nodes)                | `10.20.0.0/20`                                                 | Yaroslav           |
+| GKE pods (secondary)                  | `10.24.0.0/14`                                                 | Yaroslav           |
+| GKE services (secondary)              | `10.28.0.0/20`                                                 | Yaroslav           |
+| AlloyDB Private Service Access        | `10.30.0.0/20`                                                 | Yaroslav           |
+| VPN tunnel inside ranges              | 4 × `169.254.x.x/30`                                           | Yaroslav           |
 
 **Runner source range** (for GCP firewall and GKE authorized networks): `10.10.0.0/24`, `10.10.1.0/24`.
 
@@ -130,14 +129,15 @@ data "terraform_remote_state" "network" {
 
 ## 9. CI/CD and registries
 
-| Item | Value | Owner |
-|---|---|---|
-| GitLab URL | TBD | Arsen |
-| Runner security group(s) | owned by Arsen; default egress (covers GKE API over VPN) | Arsen |
-| ECR registry URL | `513002790318.dkr.ecr.eu-central-1.amazonaws.com` | Angelina |
-| ECR repository name(s) | TBD | Angelina |
-| GitLab → GCP auth | Workload Identity Federation, TBD details | Angelina |
-| ECR pull secret in GKE | name TBD | Angelina |
+| Item                     | Value                                                    | Owner    |
+| ------------------------ | -------------------------------------------------------- | -------- |
+| GitLab URL               | `http://3.64.115.190` (Elastic IP)                       | Arsen    |
+| Runner security group(s) | `sg-04ad6a64d9c00996b` (`aws/gitlab-runner` output `runner_sg_id`); egress all (covers GKE API over VPN) | Arsen    |
+| Runner IAM role (ECR)    | `arn:aws:iam::513002790318:role/demo4-gitlab-runner-role` (output `runner_role_arn`); ECR push/pull on `demo4-*` until repo names are set | Arsen    |
+| ECR registry URL         | `513002790318.dkr.ecr.eu-central-1.amazonaws.com`      | Angelina |
+| ECR repository name(s)   | TBD                                                      | Angelina |
+| GitLab → GCP auth       | Workload Identity Federation, TBD details                | Angelina |
+| ECR pull secret in GKE   | name TBD                                                 | Angelina |
 
 ---
 
