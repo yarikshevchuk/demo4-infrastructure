@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cinema-booking
+description: CinemaBooking (Spring Boot) for UATS-005 demo 4 on GKE
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

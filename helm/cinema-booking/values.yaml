@@ -1,0 +1,110 @@
+# ---------------------------------------------------------------
+# CinemaBooking — default values
+# Override per environment with -f values-gke.yaml / -f values-local.yaml
+# ---------------------------------------------------------------
+
+replicaCount: 2
+
+image:
+  # ECR repo, e.g. 123456789012.dkr.ecr.eu-central-1.amazonaws.com/cinema-booking
+  repository: cinema-booking
+  # CI sets this: --set image.tag=$CI_COMMIT_SHORT_SHA
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Secret with ECR credentials (created/refreshed by the CI pipeline)
+imagePullSecrets: []
+#  - name: ecr-pull
+
+containerPort: 8080
+
+# Plain (non-secret) Spring settings -> ConfigMap -> env vars
+config:
+  # Dockerfile forces --spring.profiles.active=dev; env vars below still win over application.yml
+  SPRING_PROFILES_ACTIVE: "dev"
+  SERVER_PORT: "8080"
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+  # app.yml has DEBUG for org.springframework.web -> too noisy for ELK
+  LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: "INFO"
+  LOGGING_LEVEL_COM_CINEMA: "INFO"
+  # Thymeleaf template cache on in the cluster
+  SPRING_THYMELEAF_CACHE: "true"
+
+# Database connection. host = AlloyDB private IP (from Arsenii)
+database:
+  host: "postgres"
+  port: 5432
+  name: "cinemadb"
+  # Either let the chart create the Secret (fine for local tests)...
+  createSecret: true
+  username: "postgres"
+  password: "change-me"
+  # ...or point to a Secret that already exists in the namespace
+  # (createSecret: false). It must contain keys: username, password
+  existingSecret: ""
+
+# Health checks. If the app has no Spring Boot Actuator,
+# set probes.type: tcp (just checks that the port is open).
+# CinemaBooking has no Spring Boot Actuator -> TCP checks by default.
+# If Actuator is added later: type: http, path: /actuator/health
+probes:
+  type: tcp             # http | tcp
+  path: /actuator/health
+  startup:
+    initialDelaySeconds: 10
+    periodSeconds: 5
+    failureThreshold: 30  # up to ~2.5 min for Spring to start
+  readiness:
+    periodSeconds: 10
+    failureThreshold: 3
+  liveness:
+    periodSeconds: 20
+    failureThreshold: 3
+
+# Admin-uploaded movie images (app writes to /app/uploads).
+# emptyDir = lost on pod restart and not shared between replicas -> OK for the demo.
+uploads:
+  mountPath: /app/uploads
+  sizeLimit: 1Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+service:
+  type: ClusterIP
+  port: 80
+
+# Exposure through the shared GKE Gateway (helm/platform/gateway)
+httpRoute:
+  enabled: false
+  gatewayName: main-gateway
+  gatewayNamespace: gateway
+  # "" = attach to all listeners (http + https); "https" = only HTTPS (use with https-redirect.yaml)
+  sectionName: ""
+  hostnames: []
+  #  - cinema.example.com
+  path: /
+
+# For Diana: lets kube-prometheus-stack scrape the app.
+# Requires spring-boot-starter-actuator + micrometer-registry-prometheus in the app
+# and permitAll for /actuator/** in SecurityConfig. NOT present in the app yet.
+serviceMonitor:
+  enabled: false
+  path: /actuator/prometheus
+  interval: 30s
+  labels:
+    release: kube-prometheus-stack
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []

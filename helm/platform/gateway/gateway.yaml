@@ -1,0 +1,44 @@
+# Shared external load balancer for the whole cluster (Yuliana).
+# App, Grafana, Kibana each attach their own HTTPRoute to it.
+# Requires terraform/gcp/gateway (static IP "gateway-ip" + cert map "main-gateway-certmap").
+# kubectl apply -f helm/platform/gateway/gateway.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+  labels:
+    gateway-access: "true"     # lets the HTTP->HTTPS redirect route live here
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: main-gateway
+  namespace: gateway
+  annotations:
+    networking.gke.io/certmap: main-gateway-certmap
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  addresses:
+    - type: NamedAddress
+      value: gateway-ip
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway-access: "true"
+    - name: https
+      protocol: HTTPS
+      port: 443
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway-access: "true"
+# Namespaces allowed to attach routes need the label:
+#   kubectl label namespace app monitoring logging gateway-access=true

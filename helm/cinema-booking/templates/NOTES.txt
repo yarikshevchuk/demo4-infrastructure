@@ -1,0 +1,13 @@
+CinemaBooking deployed: {{ include "cinema.fullname" . }} in namespace {{ .Release.Namespace }}
+
+Check pods:
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+Open locally:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "cinema.fullname" . }} 8080:{{ .Values.service.port }}
+  then http://localhost:8080
+{{- if .Values.httpRoute.enabled }}
+
+Public address (Gateway):
+  kubectl get gateway {{ .Values.httpRoute.gatewayName }} -n {{ .Values.httpRoute.gatewayNamespace }}
+{{- end }}
