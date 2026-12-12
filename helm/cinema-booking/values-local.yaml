@@ -1,0 +1,22 @@
+# Local test (Docker Desktop Kubernetes / kind / minikube)
+# 1) build the image locally:  docker build -t cinema-booking:local .
+# 2) helm install cinema ./helm/cinema-booking -f ./helm/cinema-booking/values-local.yaml -n app --create-namespace
+replicaCount: 1
+image:
+  repository: cinema-booking
+  tag: local
+  pullPolicy: Never     # use the locally built image, don't pull
+database:
+  host: postgres        # see local-postgres.yaml
+  name: cinemadb
+  createSecret: true
+  username: postgres
+  password: postgres
+autoscaling:
+  enabled: false
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 768Mi
