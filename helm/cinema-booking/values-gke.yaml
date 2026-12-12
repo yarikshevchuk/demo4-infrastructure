@@ -1,19 +1,23 @@
-# GKE (demo 4). Fill the TODOs from the shared "contracts" doc.
+# GKE (demo 4). Values come from the shared CONTRACTS.md.
 image:
   repository: 513002790318.dkr.ecr.eu-central-1.amazonaws.com/demo4-cinema-booking
   pullPolicy: IfNotPresent
 imagePullSecrets:
-  - name: ecr-pull          # created by the CI pipeline (Angelina)
+  - name: ecr-pull          # refreshed every 6h by helm/platform/ecr-refresher
 database:
-  host: 10.30.4.8              # AlloyDB private IP (Arsenii)
+  host: 10.30.4.8              # AlloyDB private IP (restored cluster, Arsenii)
   name: cinemadb
   createSecret: false
-  existingSecret: cinema-db       # created by Arsenii, keys: username, password
+  existingSecret: cinema-db       # built from Secret Manager demo4-alloydb-*
 httpRoute:
   enabled: true
   gatewayName: main-gateway
   gatewayNamespace: gateway
   sectionName: https    # http:// is redirected by helm/platform/gateway/https-redirect.yaml
+  # All routes on main-gateway must use the same hostname, otherwise
+  # routes with a hostname take priority and "/" gets "fault filter abort"
+  hostnames:
+    - 136-68-49-91.sslip.io
   path: /
 serviceMonitor:
   enabled: false   # Diana turns on when kube-prometheus-stack is installed
