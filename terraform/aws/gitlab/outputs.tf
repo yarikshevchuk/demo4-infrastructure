@@ -22,3 +22,8 @@ output "gitlab_key_name" {
   description = "GitLab server key pair (reused by the runner Manager; SSH via the server as jump host)"
   value       = aws_key_pair.gitlab_server.key_name
 }
+
+output "gitlab_secure_url" {
+  description = "GitLab HTTPS URL (sslip.io)"
+  value       = "https://${local.gitlab_domain}/"
+}

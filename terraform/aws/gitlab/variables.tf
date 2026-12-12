@@ -40,3 +40,9 @@ variable "ssh_public_key_path" {
   type        = string
   description = "Path to the SSH public key for the GitLab server key pair"
 }
+
+variable "enable_https" {
+  type        = bool
+  default     = true
+  description = "Serve GitLab over HTTPS on <eip>.sslip.io with a Let's Encrypt certificate"
+}
