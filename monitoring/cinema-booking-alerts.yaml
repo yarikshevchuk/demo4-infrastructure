@@ -1,0 +1,62 @@
+
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+
+metadata:
+  name: cinema-booking-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+
+spec:
+  groups:
+    - name: cinema-booking.rules
+      rules:
+
+        - alert: CinemaBookingPodNotReady
+          expr: |
+            kube_pod_status_ready{
+              namespace="app",
+              condition="true"
+            } == 0
+          for: 5m
+          labels:
+            severity: warning
+            app: cinema-booking
+          annotations:
+            summary: "CinemaBooking Pod is not ready"
+            description: "Pod {{ $labels.pod }} in namespace app has not been ready for 5 minutes."
+
+        - alert: CinemaBookingHighRestarts
+          expr: |
+            increase(
+              kube_pod_container_status_restarts_total{
+                namespace="app"
+              }[10m]
+            ) > 2
+          for: 1m
+          labels:
+            severity: warning
+            app: cinema-booking
+          annotations:
+            summary: "CinemaBooking container restarts detected"
+            description: "Container {{ $labels.container }} in Pod {{ $labels.pod }} restarted more than 2 times in 10 minutes."
+
+        - alert: CinemaBookingDeploymentUnavailable
+          expr: |
+            kube_deployment_spec_replicas{
+              namespace="app",
+              deployment="test-cinema-booking"
+            }
+            >
+            kube_deployment_status_replicas_available{
+              namespace="app",
+              deployment="test-cinema-booking"
+            }
+          for: 5m
+          labels:
+            severity: critical
+            app: cinema-booking
+          annotations:
+            summary: "CinemaBooking Deployment has unavailable replicas"
+            description: "Not all desired replicas of test-cinema-booking are available."
