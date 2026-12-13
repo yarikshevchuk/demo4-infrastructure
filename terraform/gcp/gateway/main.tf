@@ -40,3 +40,27 @@ resource "google_certificate_manager_certificate_map_entry" "main" {
   hostname     = local.domain
   certificates = [google_certificate_manager_certificate.main.id]
 }
+
+# ---------------------------------------------------------------
+# Extra hostnames for team 1 (e.g. team1.136-68-49-91.sslip.io).
+# sslip.io resolves any <name>.<ip>.sslip.io to the same IP, so no DNS setup.
+# One certificate per hostname: a problem with one does not block the others.
+# ---------------------------------------------------------------
+resource "google_certificate_manager_certificate" "sub" {
+  for_each = toset(var.subdomains)
+  name     = "gw-cert-${each.key}"
+
+  managed {
+    domains = ["${each.key}.${local.domain}"]
+  }
+
+  depends_on = [google_project_service.certificatemanager]
+}
+
+resource "google_certificate_manager_certificate_map_entry" "sub" {
+  for_each     = toset(var.subdomains)
+  name         = "gw-entry-${each.key}"
+  map          = google_certificate_manager_certificate_map.main.name
+  hostname     = "${each.key}.${local.domain}"
+  certificates = [google_certificate_manager_certificate.sub[each.key].id]
+}

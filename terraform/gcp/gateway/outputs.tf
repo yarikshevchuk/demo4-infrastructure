@@ -17,3 +17,7 @@ output "certmap_name" {
 output "check_certificate_command" {
   value = "gcloud certificate-manager certificates describe main-gateway-cert --project ${var.project_id} --format=\"value(managed.state, managed.authorizationAttemptInfo)\""
 }
+
+output "subdomain_urls" {
+  value = { for s in var.subdomains : s => "https://${s}.${local.domain}" }
+}
