@@ -1,0 +1,123 @@
+# Grafana
+grafana:
+  grafana.ini:
+    server:
+      domain: 8.232.123.201
+      root_url: https://136-68-49-91.sslip.io/grafana/
+      serve_from_sub_path: true
+  enabled: true
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  persistence:
+    enabled: true
+    size: 5Gi
+
+# Prometheus
+prometheus:
+  enabled: true
+
+  prometheusSpec:
+    retention: 7d
+    thanos:
+      objectStorageConfig:
+        existingSecret:
+          name: thanos-objstore
+          key: objstore.yml
+
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 20Gi
+  serviceAccount:
+    create: true
+    annotations:
+      iam.gke.io/gcp-service-account: thanos-gcs@uats-005-infra.iam.gserviceaccount.com
+
+    # ServiceMonitor должен иметь label:
+    # release: kube-prometheus-stack
+    serviceMonitorSelector:
+      matchLabels:
+        release: kube-prometheus-stack
+
+    serviceMonitorNamespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+
+# Alertmanager
+alertmanager:
+  enabled: true
+  
+  config:
+    global:
+      resolve_timeout: 5m
+
+    route:
+      receiver: discord
+      group_by:
+        - alertname
+        - namespace
+        - app
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+
+      routes:
+        - receiver: discord
+          matchers:
+            - severity="critical"
+
+        - receiver: discord
+          matchers:
+            - severity="warning"
+
+    receivers:
+      - name: discord
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/discord-webhook/webhook-url
+            send_resolved: true
+  alertmanagerSpec:
+    secrets:
+      - discord-webhook
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+defaultRules:
+  disabled:
+    KubeControllerManagerDown: true
+
+# Kubernetes metrics
+kubeStateMetrics:
+  enabled: true
+
+nodeExporter:
+  enabled: true
+
+# Default dashboards
+defaultDashboardsEnabled: true

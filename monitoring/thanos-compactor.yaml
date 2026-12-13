@@ -1,0 +1,50 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: thanos-compactor
+  namespace: monitoring
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: thanos-compactor
+  template:
+    metadata:
+      labels:
+        app: thanos-compactor
+    spec:
+      serviceAccountName: kube-prometheus-stack-prometheus
+      containers:
+        - name: compactor
+          image: quay.io/thanos/thanos:v0.42.5
+          args:
+            - compact
+            - --log.level=info
+            - --data-dir=/var/thanos/compact
+            - --objstore.config-file=/etc/thanos/objstore/objstore.yml
+            - --wait
+          ports:
+            - name: http
+              containerPort: 10902
+          volumeMounts:
+            - name: objstore
+              mountPath: /etc/thanos/objstore
+              readOnly: true
+            - name: data
+              mountPath: /var/thanos/compact
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 2Gi
+      volumes:
+        - name: objstore
+          secret:
+            secretName: thanos-objstore
+        - name: data
+          emptyDir: {}
