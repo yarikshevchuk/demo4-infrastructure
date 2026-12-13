@@ -1,0 +1,16 @@
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: grafana-healthcheck
+  namespace: monitoring
+spec:
+  default:
+    config:
+      type: HTTPS
+      httpHealthCheck:
+        portSpecification: USE_SERVING_PORT
+        requestPath: /grafana/api/health
+  targetRef:
+    group: ""
+    kind: Service
+    name: kube-prometheus-stack-grafana
