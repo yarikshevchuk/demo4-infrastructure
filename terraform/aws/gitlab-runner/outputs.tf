@@ -14,7 +14,7 @@ output "runner_sg_id" {
 }
 
 output "runner_role_arn" {
-  description = "Runner instances IAM role (ECR push/pull)"
+  description = "Runner instances IAM role (no permissions; CI uses aws/gitlab-oidc)"
   value       = aws_iam_role.runner.arn
 }
 

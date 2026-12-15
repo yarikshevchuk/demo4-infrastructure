@@ -11,8 +11,9 @@ resource "aws_launch_template" "runner" {
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required"
-    # 2 hops: job containers (behind the docker bridge) need the role's creds.
-    http_put_response_hop_limit = 2
+    # 1 hop: job containers (behind the docker bridge) cannot reach IMDS.
+    # CI gets AWS access via GitLab OIDC instead (terraform/aws/gitlab-oidc).
+    http_put_response_hop_limit = 1
   }
 
   block_device_mappings {
