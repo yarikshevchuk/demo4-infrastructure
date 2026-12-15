@@ -101,87 +101,6 @@ run "iam" {
     condition     = aws_iam_instance_profile.runner.role == aws_iam_role.runner.name
     error_message = "Runner instance profile must wrap the runner role."
   }
-
-  assert {
-    condition     = aws_iam_role_policy.runner_ecr.role == aws_iam_role.runner.name || aws_iam_role_policy.runner_ecr.role == aws_iam_role.runner.id
-    error_message = "ECR policy must be attached to the runner role."
-  }
-
-  # GetAuthorizationToken has no resource-level permissions: "*" is required.
-  assert {
-    condition = anytrue([
-      for s in jsondecode(aws_iam_role_policy.runner_ecr.policy).Statement :
-      s.Effect == "Allow" &&
-      contains(flatten([s.Action]), "ecr:GetAuthorizationToken") &&
-      toset(flatten([s.Resource])) == toset(["*"])
-    ])
-    error_message = "ECR policy must allow ecr:GetAuthorizationToken on \"*\"."
-  }
-
-  # Only GetAuthorizationToken may sit on "*".
-  assert {
-    condition = alltrue([
-      for s in jsondecode(aws_iam_role_policy.runner_ecr.policy).Statement :
-      toset(flatten([s.Action])) == toset(["ecr:GetAuthorizationToken"])
-      if contains(flatten([s.Resource]), "*")
-    ])
-    error_message = "No ECR push/pull action may be granted on \"*\" (only GetAuthorizationToken)."
-  }
-
-  # Push/pull actions: all 7 granted, each only on var.ecr_repository_arns.
-  assert {
-    condition = (
-      toset(flatten([
-        for s in jsondecode(aws_iam_role_policy.runner_ecr.policy).Statement :
-        flatten([s.Action])
-        if s.Effect == "Allow" && toset(flatten([s.Resource])) == toset(var.ecr_repository_arns)
-        ])) == toset([
-        "ecr:BatchCheckLayerAvailability",
-        "ecr:BatchGetImage",
-        "ecr:GetDownloadUrlForLayer",
-        "ecr:InitiateLayerUpload",
-        "ecr:UploadLayerPart",
-        "ecr:CompleteLayerUpload",
-        "ecr:PutImage",
-      ])
-    )
-    error_message = "The 7 ECR push/pull actions (and nothing else) must be allowed on var.ecr_repository_arns."
-  }
-
-  assert {
-    condition = alltrue([
-      for s in jsondecode(aws_iam_role_policy.runner_ecr.policy).Statement :
-      toset(flatten([s.Resource])) == toset(["*"]) ||
-      toset(flatten([s.Resource])) == toset(var.ecr_repository_arns)
-    ])
-    error_message = "ECR policy statements may only target \"*\" (auth token) or var.ecr_repository_arns."
-  }
-
-  assert {
-    condition     = var.ecr_repository_arns == tolist(["arn:aws:ecr:eu-central-1:513002790318:repository/demo4-*"])
-    error_message = "ecr_repository_arns must default to the D1 placeholder demo4-* ARN."
-  }
-}
-
-run "iam_custom_repos" {
-  variables {
-    ecr_repository_arns = [
-      "arn:aws:ecr:eu-central-1:513002790318:repository/demo4-api",
-      "arn:aws:ecr:eu-central-1:513002790318:repository/demo4-web",
-    ]
-  }
-
-  assert {
-    condition = anytrue([
-      for s in jsondecode(aws_iam_role_policy.runner_ecr.policy).Statement :
-      contains(flatten([s.Action]), "ecr:PutImage") &&
-      toset(flatten([s.Resource])) == toset([
-        "arn:aws:ecr:eu-central-1:513002790318:repository/demo4-api",
-        "arn:aws:ecr:eu-central-1:513002790318:repository/demo4-web",
-      ])
-    ])
-    error_message = "Push/pull resources must follow var.ecr_repository_arns."
-  }
 }
 
 run "launch_template" {
@@ -194,9 +113,9 @@ run "launch_template" {
     condition = (
       aws_launch_template.runner.metadata_options[0].http_endpoint == "enabled" &&
       aws_launch_template.runner.metadata_options[0].http_tokens == "required" &&
-      aws_launch_template.runner.metadata_options[0].http_put_response_hop_limit == 2
+      aws_launch_template.runner.metadata_options[0].http_put_response_hop_limit == 1
     )
-    error_message = "Launch template must require IMDSv2 with hop limit 2 (job containers need role creds)."
+    error_message = "Launch template must require IMDSv2 with hop limit 1 (job containers must not reach IMDS)."
   }
 
   assert {

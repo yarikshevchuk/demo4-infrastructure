@@ -133,7 +133,7 @@ data "terraform_remote_state" "network" {
 | ------------------------ | -------------------------------------------------------- | -------- |
 | GitLab URL               | `http://3.64.115.190` (Elastic IP)                       | Arsen    |
 | Runner security group(s) | `sg-04ad6a64d9c00996b` (`aws/gitlab-runner` output `runner_sg_id`); egress all (covers GKE API over VPN) | Arsen    |
-| Runner IAM role (ECR)    | `arn:aws:iam::513002790318:role/demo4-gitlab-runner-role` (output `runner_role_arn`); ECR push/pull on `demo4-*` until repo names are set | Arsen    |
+| CI role for ECR (OIDC)   | `arn:aws:iam::513002790318:role/demo4-gitlab-ci-ecr-push` (`aws/gitlab-oidc` output `ci_role_arn`); push/pull on `demo4-cinema-booking`, only `main` of `demo4/cinema-booking` | Arsen    |
 | ECR registry URL         | `513002790318.dkr.ecr.eu-central-1.amazonaws.com`      | Angelina |
 | ECR repository name(s)   | TBD                                                      | Angelina |
 | GitLab → GCP auth       | Workload Identity Federation, TBD details                | Angelina |

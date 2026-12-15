@@ -1,6 +1,6 @@
 # ECR repository for the CinemaBooking application image.
-# Name must match the runner IAM policy pattern "repository/demo4-*"
-# (terraform/aws/gitlab-runner, variable ecr_repository_arns).
+# CI pushes here through the GitLab OIDC role (terraform/aws/gitlab-oidc,
+# variable ecr_repository_name).
 resource "aws_ecr_repository" "app" {
   name = "${var.prefix}-${var.app_name}"
 

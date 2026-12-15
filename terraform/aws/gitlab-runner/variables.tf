@@ -16,13 +16,6 @@ variable "gitlab_token" {
   description = "GitLab admin personal access token (scope create_runner). Pass as TF_VAR_gitlab_token, never in tfvars."
 }
 
-variable "ecr_repository_arns" {
-  type = list(string)
-  # Placeholder until the ECR repository names are in CONTRACTS.md.
-  default     = ["arn:aws:ecr:eu-central-1:513002790318:repository/demo4-*"]
-  description = "ECR repositories the runner jobs may push to / pull from"
-}
-
 variable "manager_instance_type" {
   type        = string
   default     = "t3.micro"

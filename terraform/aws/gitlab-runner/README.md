@@ -62,12 +62,9 @@ Smoke-test job (tags `spot`; the runner also takes untagged jobs):
 ```yaml
 spot-check:
   tags: [spot]
-  image:
-    name: amazon/aws-cli:latest
-    entrypoint: [""]
+  image: alpine:latest
   script:
-    - aws sts get-caller-identity --query Arn --output text
-    - aws ecr get-login-password --region eu-central-1 | wc -c
+    - echo "running on a Spot runner"
 ```
 
 ## Access and logs
@@ -130,10 +127,10 @@ block deleting the group.
 
 - GitLab runs on plain HTTP: the PAT and the runner token cross the
   network unencrypted. HTTPS is out of scope for now.
-- Every job on this runner gets the runner role through IMDS (hop limit
-  2), so it can push to every repository matched by
-  `ecr_repository_arns`, which by default is `demo4-*`. Narrow it once
-  the ECR repository names are in CONTRACTS.md.
+- Jobs get no AWS credentials from the runner: IMDS hop limit is 1 and
+  the runner role has no permissions. CI reaches ECR with GitLab OIDC
+  (terraform/aws/gitlab-oidc), which only `main` of demo4/cinema-booking
+  may use.
 - Spot: if AWS reclaims an instance mid-job, the job fails. Use `retry`
   in CI for jobs that matter.
 - The console log shows `SSM Agent unable to acquire credentials`. The
