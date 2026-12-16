@@ -1,0 +1,22 @@
+# DR demo checklist
+
+- [ ] Copy `config/dr.env.example` to `config/dr.env`
+- [ ] Confirm active GCP account and project
+- [ ] Confirm API enablement and IAM
+- [ ] Confirm GCS backend bucket access
+- [ ] Run preflight
+- [ ] Inspect Terraform plan: no production resource references or changes
+- [ ] Apply DR network and GKE only
+- [ ] Connect kubectl to DR cluster and verify context
+- [ ] Install Velero with read-only access to existing bucket
+- [ ] Verify backup `velero-daily-app-20261213030024`
+- [ ] Restore app non-secret resources only
+- [ ] Verify DB dump integrity and export logs
+- [ ] Provision separate DR database; never use production endpoint
+- [ ] Create DR-only Secret
+- [ ] Deploy app from verified image/chart
+- [ ] Expose app through a new DR-only endpoint
+- [ ] Verify HTTP and app health
+- [ ] Deploy monitoring independently
+- [ ] Record RTO and evidence
+- [ ] Determine RPO from restored DB data timestamps

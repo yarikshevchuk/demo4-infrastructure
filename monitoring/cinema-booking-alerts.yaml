@@ -46,12 +46,12 @@ spec:
           expr: |
             kube_deployment_spec_replicas{
               namespace="app",
-              deployment="test-cinema-booking"
+              deployment="cinema-cinema-booking"
             }
             >
             kube_deployment_status_replicas_available{
               namespace="app",
-              deployment="test-cinema-booking"
+              deployment="cinema-cinema-booking"
             }
           for: 5m
           labels:

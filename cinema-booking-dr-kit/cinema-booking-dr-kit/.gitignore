@@ -1,0 +1,20 @@
+@'
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+**/plan.out
+**/plan-readable.txt
+terraform.tfvars
+
+# Credentials and secrets
+*.key
+*.pem
+*.json
+!terraform.tfvars.example
+
+# Local environment
+.env
+.env.*
+'@ | Set-Content -Encoding UTF8 .\.gitignore

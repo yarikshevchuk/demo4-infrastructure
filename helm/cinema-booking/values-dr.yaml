@@ -1,0 +1,13 @@
+database:
+  host: 172.18.212.2
+  port: 5432
+  name: cinemadb
+  createSecret: false
+  existingSecret: cinema-db
+
+httpRoute:
+  enabled: false
+
+serviceMonitor:
+  enabled: false
+

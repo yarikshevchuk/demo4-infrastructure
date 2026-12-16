@@ -1,0 +1,15 @@
+project_id       = "uats-005-infra"
+region           = "europe-central2"
+zone             = "europe-central2-a"
+cluster_name     = "uats-005-dr-test"
+network_name     = "dr-cinemabooking-vpc"
+subnet_name      = "dr-cinemabooking-subnet"
+subnet_cidr      = "10.90.0.0/20"
+pods_cidr        = "10.91.0.0/16"
+services_cidr    = "10.92.0.0/20"
+master_cidr      = "172.20.0.0/28"
+node_machine_type = "e2-standard-4"
+node_count       = 1
+min_nodes        = 1
+max_nodes        = 2
+velero_bucket    = "uats-005-infra-velero-backups"

@@ -1,0 +1,18 @@
+
+apiVersion: velero.io/v1
+kind: Restore
+metadata:
+  name: dr-app-safe
+  namespace: velero
+spec:
+  backupName: velero-daily-app-20261213030024
+  includedNamespaces:
+    - app
+  excludedResources:
+    - secrets
+    - deployments
+    - statefulsets
+    - daemonsets
+    - persistentvolumes
+    - persistentvolumeclaims
+  restorePVs: false

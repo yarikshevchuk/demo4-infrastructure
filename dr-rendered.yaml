@@ -1,0 +1,200 @@
+---
+# Source: cinema-booking/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cinema-cinema-booking
+  labels:
+    app.kubernetes.io/name: cinema-booking
+    app.kubernetes.io/instance: cinema
+    helm.sh/chart: cinema-booking-0.1.0
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: uats-005
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cinema-booking
+      app.kubernetes.io/instance: cinema
+---
+# Source: cinema-booking/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cinema-cinema-booking
+  labels:
+    app.kubernetes.io/name: cinema-booking
+    app.kubernetes.io/instance: cinema
+    helm.sh/chart: cinema-booking-0.1.0
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: uats-005
+data:
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+  LOGGING_LEVEL_COM_CINEMA: "INFO"
+  LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: "INFO"
+  SERVER_PORT: "8080"
+  SPRING_PROFILES_ACTIVE: "dev"
+  SPRING_THYMELEAF_CACHE: "true"
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://172.18.212.2:5432/cinemadb"
+
+---
+# Source: cinema-booking/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: cinema-cinema-booking
+  labels:
+    app.kubernetes.io/name: cinema-booking
+    app.kubernetes.io/instance: cinema
+    helm.sh/chart: cinema-booking-0.1.0
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: uats-005
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: cinema-booking
+    app.kubernetes.io/instance: cinema
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+# Source: cinema-booking/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cinema-cinema-booking
+  labels:
+    app.kubernetes.io/name: cinema-booking
+    app.kubernetes.io/instance: cinema
+    helm.sh/chart: cinema-booking-0.1.0
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: uats-005
+spec:
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cinema-booking
+      app.kubernetes.io/instance: cinema
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cinema-booking
+        app.kubernetes.io/instance: cinema
+        helm.sh/chart: cinema-booking-0.1.0
+        app.kubernetes.io/version: "1.0.0"
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: uats-005
+      annotations:
+        # restart pods when config changes
+        checksum/config: 48e7e1cab484deea14175f3c6da2ff9201f1f421ddf438dfe709b1093fdf6a3d
+    spec:
+      imagePullSecrets:
+        - name: ecr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/instance: cinema
+              app.kubernetes.io/name: cinema-booking
+      containers:
+        - name: app
+          image: "513002790318.dkr.ecr.eu-central-1.amazonaws.com/demo4-cinema-booking:1.0.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: cinema-cinema-booking
+          env:
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: cinema-db
+                  key: username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cinema-db
+                  key: password
+          startupProbe:
+            
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          volumeMounts:
+            - name: uploads
+              mountPath: /app/uploads
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+      volumes:
+        - name: uploads
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: tmp
+          emptyDir: {}
+
+---
+# Source: cinema-booking/templates/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: cinema-cinema-booking
+  labels:
+    app.kubernetes.io/name: cinema-booking
+    app.kubernetes.io/instance: cinema
+    helm.sh/chart: cinema-booking-0.1.0
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: uats-005
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: cinema-cinema-booking
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

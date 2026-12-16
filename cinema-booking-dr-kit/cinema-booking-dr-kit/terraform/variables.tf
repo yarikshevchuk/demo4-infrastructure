@@ -1,0 +1,15 @@
+variable "project_id" { type = string }
+variable "region" { type = string }
+variable "zone" { type = string }
+variable "cluster_name" { type = string }
+variable "network_name" { type = string }
+variable "subnet_name" { type = string }
+variable "subnet_cidr" { type = string }
+variable "pods_cidr" { type = string }
+variable "services_cidr" { type = string }
+variable "master_cidr" { type = string }
+variable "node_machine_type" { type = string }
+variable "node_count" { type = number }
+variable "min_nodes" { type = number }
+variable "max_nodes" { type = number }
+variable "velero_bucket" { type = string }
